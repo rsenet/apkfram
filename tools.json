@@ -46,6 +46,7 @@
     },
     "Xamarin": {
         "source": "assemblies/*.dll (plain, XALZ-compressed, or packed in assemblies.blob)",
+        "note": "Xamarin support ended on May 1st, 2024: the framework no longer receives security fixes",
         "tools": [
             { "name": "ILSpy", "ref": "brew install --cask ilspy" },
             { "name": "dotPeek", "ref": "JetBrains dotPeek" },
@@ -54,12 +55,24 @@
         ]
     },
     ".NET MAUI": {
-        "source": "assemblies/*.dll (plain or in assemblies.blob) or lib/<abi>/libaot-*.dll.so (AOT)",
+        "source": "assemblies/*.dll or assemblies/assemblies.blob (.NET 8), lib/<abi>/libassemblies.<abi>.blob.so (.NET 9), lib/<abi>/libassembly-store.so (.NET 10) or lib/<abi>/lib_*.dll.so (individual DLLs)",
+        "note": "libaot-*.so files are precompiled native code, not DLLs: ILSpy cannot read them. With split APKs, look in split_config.<abi>.apk",
         "tools": [
             { "name": "ilspycmd", "ref": "dotnet tool install -g ilspycmd" },
             { "name": "ILSpy", "ref": "brew install --cask ilspy" },
             { "name": "dotPeek", "ref": "JetBrains dotPeek" },
-            { "name": "pyxamstore", "ref": "https://github.com/jakev/pyxamstore  (unpack assemblies.blob store)" }
+            { "name": "pyxamstore", "ref": "https://github.com/jakev/pyxamstore  (unpack .NET 8 assemblies.blob store)" },
+            { "name": "pymauistore", "ref": "https://github.com/mwalkowski/pymauistore  (unpack .NET 9 and 10 lib/<abi>/*.so stores)" }
+        ]
+    },
+    ".NET for Android": {
+        "source": "lib/<abi>/libassemblies.<abi>.blob.so (.NET 9), lib/<abi>/libassembly-store.so (.NET 10) or lib/<abi>/lib_*.dll.so (individual DLLs)",
+        "note": "libaot-*.so files are precompiled native code, not DLLs: ILSpy cannot read them. With split APKs, look in split_config.<abi>.apk",
+        "tools": [
+            { "name": "ilspycmd", "ref": "dotnet tool install -g ilspycmd" },
+            { "name": "ILSpy", "ref": "brew install --cask ilspy" },
+            { "name": "dotPeek", "ref": "JetBrains dotPeek" },
+            { "name": "pymauistore", "ref": "https://github.com/mwalkowski/pymauistore  (unpack .NET 9 and 10 lib/<abi>/*.so stores)" }
         ]
     },
     "Kony": {

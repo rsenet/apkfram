@@ -41,8 +41,9 @@ $ python3 apkFram.py --file examples/tink.apk
 
 $ python3 apkFram.py --file examples/maui.apk
 [!] .NET MAUI seems to be the best answer
+[*] Version: .NET MAUI 9 (deduced from lib/arm64-v8a/libassemblies.arm64-v8a.blob.so)
 
-$ python3 apkFram.py --file examples/Unity_Loot\ Hunters.apk
+$ python3 apkFram.py --file examples/UnityHunters.apk
 [!] Unity seems to be the best probability
 
 $ python3 apkfram.py --file examples/Apps.apk
@@ -60,18 +61,21 @@ With `-v` / `--verbose`, apkFram also prints where the source code lives and the
 ```bash
 $ python3 apkFram.py --file examples/net_maui.apk --verbose
 [!] .NET MAUI seems to be the best answer
-[*] Signals matched: libaot-Microsoft.Maui.dll.so, libaot-Microsoft.Maui.Controls.dll.so
-[*] Source code location: assemblies/*.dll (plain or in assemblies.blob) or lib/<abi>/libaot-*.dll.so (AOT)
+[*] Version: .NET MAUI 9 (deduced from lib/arm64-v8a/libassemblies.arm64-v8a.blob.so)
+[*] Signals matched: lib/arm64-v8a/libassemblies.arm64-v8a.blob.so
+[*] Source code location: assemblies/*.dll or assemblies/assemblies.blob (.NET 8), lib/<abi>/libassemblies.<abi>.blob.so (.NET 9), lib/<abi>/libassembly-store.so (.NET 10) or lib/<abi>/lib_*.dll.so (individual DLLs)
+[*] Note: libaot-*.so files are precompiled native code, not DLLs: ILSpy cannot read them. With split APKs, look in split_config.<abi>.apk
 [*] Tools to read the source code:
      - ilspycmd               dotnet tool install -g ilspycmd
      - ILSpy                  brew install --cask ilspy
      - dotPeek                JetBrains dotPeek
-     - pyxamstore             https://github.com/jakev/pyxamstore  (unpack assemblies.blob store)
+     - pyxamstore             https://github.com/jakev/pyxamstore  (unpack .NET 8 assemblies.blob store)
+     - pymauistore            https://github.com/mwalkowski/pymauistore  (unpack .NET 9 and 10 lib/<abi>/*.so stores)
 ```
 
 The per-framework tooling is configured in `tools.json`.
 
-Currently supported frameworks:
+### Supported frameworks
 
 * Cordova/PhoneGap
 * Ionic Cordova
@@ -81,6 +85,7 @@ Currently supported frameworks:
 * Unity
 * Xamarin
 * .NET MAUI
+* .NET for Android (.NET 9+ apps without MAUI)
 * Kony
 * Corona SDK
 

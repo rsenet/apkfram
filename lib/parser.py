@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-import os
-import zipfile
+import fnmatch
 import json
+import os
+import re
+import zipfile
 
 # settings.json / tools.json live at the project root, next to apkfram.py
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,8 +14,40 @@ TOOLS = os.path.join(ROOT, "tools.json")
 SCAN_CHUNK = 1024 * 1024
 
 
-def rule_matches(rule, zipf, zip_file_list):
-    """Tell whether a single detection rule matches the APK
+# Header of a .NET 9+ assembly store: "XABA" magic, then a little-endian version
+# (format number, target ABI, 64-bit flag). Checking the version as well avoids
+# random hits on the 4-byte magic alone in large native libraries.
+STORE_HEADER = re.compile(rb"XABA([\x02-\x0f])\x00[\x01-\x04][\x00\x80]")
+
+# Bytes kept between two chunks, so a pattern split across them is still found
+SCAN_OVERLAP = 256
+
+
+def file_contains(zipf, entry, regexes):
+    """Tell whether a packaged file contains every given pattern
+
+    :param zipf: the opened zipfile.ZipFile
+    :param entry: path of the packaged file
+    :param regexes: compiled bytes patterns, which must all be found
+    """
+    missing = list(regexes)
+
+    with zipf.open(entry) as inner:
+        tail = b""
+        while missing:
+            chunk = inner.read(SCAN_CHUNK)
+            if not chunk:
+                return False
+
+            window = tail + chunk
+            missing = [regex for regex in missing if not regex.search(window)]
+            tail = window[-SCAN_OVERLAP:]
+
+    return True
+
+
+def find_match(rule, zipf, zip_file_list):
+    """Return the first APK entry matching a detection rule, None otherwise
 
     :param rule: one entry from settings.json ({"file", "framework", "match"?, "pattern"?})
     :param zipf: the opened zipfile.ZipFile
@@ -24,41 +58,73 @@ def rule_matches(rule, zipf, zip_file_list):
 
     # Exact path match (default, backward compatible)
     if match == "exact":
-        return target in zip_file_list
+        return target if target in zip_file_list else None
 
     # Substring match on any entry path: ABI-agnostic, survives extra path prefixes
     if match == "contains":
-        return any(target in entry for entry in zip_file_list)
+        return next((entry for entry in zip_file_list if target in entry), None)
 
-    # Content scan: look for a byte pattern inside a packaged file (e.g. the
-    # .NET assembly store blob, where individual assemblies are not listed)
-    if match == "scan":
-        if target not in zip_file_list:
-            return False
+    regexes = []
+    if "pattern" in rule:
+        regexes.append(re.compile(re.escape(rule["pattern"].encode())))
 
-        needle = rule.get("pattern", target).encode()
+    # .NET assembly store, whatever the name of the file holding it
+    if match == "assembly_store":
+        regexes.append(STORE_HEADER)
 
-        with zipf.open(target) as inner:
-            tail = b""
-            while True:
-                chunk = inner.read(SCAN_CHUNK)
-                if not chunk:
-                    return False
+    # Content scan: look for a byte pattern inside a packaged file
+    elif match != "scan" or not regexes:
+        return None
 
-                if needle in tail + chunk:
-                    return True
+    # "file" may be a glob here ("*" also matches "/")
+    for entry in zip_file_list:
+        if fnmatch.fnmatchcase(entry, target) and file_contains(zipf, entry, regexes):
+            return entry
 
-                # keep an overlap so a needle split across chunks is still found
-                tail = chunk[-len(needle):]
+    return None
 
-    return False
+
+def store_format(zipf, entry):
+    """Return the format number written in an assembly store header, as a string
+
+    :param zipf: the opened zipfile.ZipFile
+    :param entry: path of the packaged assembly store
+    """
+    with zipf.open(entry) as inner:
+        tail = b""
+        while True:
+            chunk = inner.read(SCAN_CHUNK)
+            if not chunk:
+                return None
+
+            window = tail + chunk
+            header = STORE_HEADER.search(window)
+            if header:
+                return str(header.group(1)[0])
+            tail = window[-SCAN_OVERLAP:]
+
+
+def match_version(rule, zipf, entry):
+    """Deduce the major framework version from a matched container, if possible
+
+    :param rule: the matching rule, with an optional "version": either a string,
+                 or a dict "assembly store format number" -> version
+    :param zipf: the opened zipfile.ZipFile
+    :param entry: path of the matched file
+    """
+    version = rule.get("version")
+    if isinstance(version, dict):
+        return version.get(store_format(zipf, entry))
+
+    return version
 
 
 def scan_apk(apk_path):
     """Scan an APK and return, per framework, its score and matched signals
 
     :param apk_path: Full path to the APK
-    :return: dict framework -> {"score": int, "signals": [matched files]}
+    :return: dict framework -> {"score": int, "signals": [matched files],
+             "version": major version or None, "version_source": matched file or None}
     """
     result = {}
 
@@ -75,10 +141,17 @@ def scan_apk(apk_path):
         # "weight" so a decisive marker outranks ambiguous ones shared by
         # several frameworks (e.g. the .NET assembly store used by both
         # Xamarin and .NET MAUI).
-        if rule_matches(frame_info, zipf, zip_file_list):
-            entry = result.setdefault(framework, {"score": 0, "signals": []})
+        matched = find_match(frame_info, zipf, zip_file_list)
+        if matched:
+            entry = result.setdefault(framework, {
+                "score": 0, "signals": [], "version": None, "version_source": None})
             entry["score"] += frame_info.get("weight", 1)
-            entry["signals"].append(frame_info["file"])
+            entry["signals"].append(matched)
+
+            if entry["version"] is None:
+                entry["version"] = match_version(frame_info, zipf, matched)
+                if entry["version"]:
+                    entry["version_source"] = matched
 
     return result
 
@@ -111,6 +184,9 @@ def print_tools(framework):
     if info.get("source"):
         print("[*] Source code location: %s" % info["source"])
 
+    if info.get("note"):
+        print("[*] Note: %s" % info["note"])
+
     print("[*] Tools to read the source code:")
     for tool in info.get("tools", []):
         print("     - %-22s %s" % (tool["name"], tool.get("ref", "")))
@@ -130,12 +206,22 @@ def get_result(apk_path, verbose=False):
         framework = best[0]
         print("[!] %s seems to be the best answer" % framework)
 
+        if best[1]["version"]:
+            print("[*] Version: %s %s (deduced from %s)"
+                  % (framework, best[1]["version"], best[1]["version_source"]))
+
         if verbose:
             print("[*] Signals matched: %s" % ", ".join(best[1]["signals"]))
             print_tools(framework)
 
     else:
         print("[!] No framework detected")
+
+        # Split APKs ship native libraries (and .NET assemblies) separately
+        with zipfile.ZipFile(apk_path) as zipf:
+            if not any(entry.startswith("lib/") for entry in zipf.namelist()):
+                print("[*] No native library in this APK. If the app is distributed as "
+                      "split APKs, also check split_config.<abi>.apk")
 
         if verbose:
             print("[*] Likely a native app (Java/Kotlin). Tools: jadx, apktool, Ghidra")

@@ -4,10 +4,6 @@
         "framework": "Unity"
     },
     {
-        "file": "NOTICE",
-        "framework": "Xamarin"
-    },
-    {
         "file": "assemblies/System.Core.dll",
         "framework": "Xamarin"
     },
@@ -32,11 +28,13 @@
     {
         "file": "assemblies/Microsoft.Maui.dll",
         "framework": ".NET MAUI",
+        "version": "8 or earlier",
         "weight": 10
     },
     {
         "file": "assemblies/Microsoft.Maui.Controls.dll",
         "framework": ".NET MAUI",
+        "version": "8 or earlier",
         "weight": 10
     },
     {
@@ -54,9 +52,47 @@
     {
         "file": "assemblies/assemblies.blob",
         "framework": ".NET MAUI",
+        "version": "8 or earlier",
         "match": "scan",
         "pattern": "Microsoft.Maui",
         "weight": 10
+    },
+    {
+        "file": "assemblies/assemblies.manifest",
+        "framework": ".NET MAUI",
+        "version": "8 or earlier",
+        "match": "scan",
+        "pattern": "Microsoft.Maui",
+        "weight": 10
+    },
+    {
+        "file": "lib/*.so",
+        "framework": ".NET MAUI",
+        "version": { "2": "9", "3": "10" },
+        "match": "assembly_store",
+        "pattern": "Microsoft.Maui.Controls",
+        "weight": 10
+    },
+    {
+        "file": "lib_Microsoft.Maui.Controls.dll.so",
+        "framework": ".NET MAUI",
+        "version": "9 or later",
+        "match": "contains",
+        "weight": 10
+    },
+    {
+        "file": "lib/*.so",
+        "framework": ".NET for Android",
+        "version": { "2": "9", "3": "10" },
+        "match": "assembly_store",
+        "weight": 5
+    },
+    {
+        "file": "lib_Mono.Android.dll.so",
+        "framework": ".NET for Android",
+        "version": "9 or later",
+        "match": "contains",
+        "weight": 5
     },
     {
         "file": "assets/www/svg/logo-ionic.svg",
