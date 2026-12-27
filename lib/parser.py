@@ -119,6 +119,21 @@ def match_version(rule, zipf, entry):
     return version
 
 
+def has_compressed_dlls(apk_path):
+    """Tell whether an APK holds individual .NET DLLs that are compressed (XALZ header)
+
+    :param apk_path: Full path to the APK
+    """
+    with zipfile.ZipFile(apk_path) as zipf:
+        for entry in zipf.namelist():
+            if entry.startswith("assemblies/") and entry.endswith(".dll"):
+                with zipf.open(entry) as dll:
+                    if dll.read(4) == b"XALZ":
+                        return True
+
+    return False
+
+
 def scan_apk(apk_path):
     """Scan an APK and return, per framework, its score and matched signals
 
@@ -209,6 +224,9 @@ def get_result(apk_path, verbose=False):
         if best[1]["version"]:
             print("[*] Version: %s %s (deduced from %s)"
                   % (framework, best[1]["version"], best[1]["version_source"]))
+
+        if has_compressed_dlls(apk_path):
+            print("[*] Compressed DLLs: use xamarin-decompress before ILSpy")
 
         if verbose:
             print("[*] Signals matched: %s" % ", ".join(best[1]["signals"]))

@@ -39,6 +39,10 @@ $ python3 apkFram.py --file examples/ReactNativeHermes.apk
 $ python3 apkFram.py --file examples/tink.apk
 [!] Xamarin seems to be the best probability
 
+$ python3 apkFram.py --file examples/xamarin.apk
+[!] Xamarin seems to be the best answer
+[*] Compressed DLLs: use xamarin-decompress before ILSpy
+
 $ python3 apkFram.py --file examples/maui.apk
 [!] .NET MAUI seems to be the best answer
 [*] Version: .NET MAUI 9 (deduced from lib/arm64-v8a/libassemblies.arm64-v8a.blob.so)
