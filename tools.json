@@ -51,7 +51,7 @@
             { "name": "ILSpy", "ref": "brew install --cask ilspy" },
             { "name": "dotPeek", "ref": "JetBrains dotPeek" },
             { "name": "pyxamstore", "ref": "https://github.com/jakev/pyxamstore  (unpack assemblies.blob store)" },
-            { "name": "xamarin-decompress", "ref": "https://github.com/x41sec/tools (decompress XALZ .dll)" }
+            { "name": "xamarin-decompress", "ref": "https://github.com/NickstaDB/xamarin-decompress  (decompress XALZ .dll)" }
         ]
     },
     ".NET MAUI": {
